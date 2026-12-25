@@ -33,6 +33,11 @@ public final class ISingle<E> extends Ref<E> implements Single<E>{
   }
 
   @Override
+  public E orNull() {
+    return element;
+  }
+
+  @Override
   public <U> ISingle<U> map(final ThrowingFunction<? super E, ? extends U> mapper) {
     return new ISingle<>(mapper.apply(element));
   }

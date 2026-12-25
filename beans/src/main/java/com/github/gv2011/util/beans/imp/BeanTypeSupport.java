@@ -1,6 +1,7 @@
 package com.github.gv2011.util.beans.imp;
 
 
+import static com.github.gv2011.util.CollectionUtils.duplicates;
 import static com.github.gv2011.util.CollectionUtils.pair;
 import static com.github.gv2011.util.CollectionUtils.toOpt;
 import static com.github.gv2011.util.Verify.notNull;
@@ -293,7 +294,12 @@ public abstract class BeanTypeSupport<T> extends ObjectTypeSupport<T> implements
     ;
   }
 
-  void checkProperties(final ISortedMap<String, PropertyImp<T,?>> properties) {}
+  void checkProperties(final ISortedMap<String, PropertyImp<T,?>> properties) {
+    verify(
+      duplicates(properties.values().stream().map(p->p.externalName())).tryFindAny(),
+      Opt::isEmpty
+    );
+  }
 
   private Opt<T> createDefaultValue(final ISortedMap<String, PropertyImp<T,?>> properties) {
     LOG.debug("Creating default value for {}.", this);
@@ -378,11 +384,11 @@ public abstract class BeanTypeSupport<T> extends ObjectTypeSupport<T> implements
     if(fixedValue.isPresent()) {
       verify(!function.isPresent());
       if(annotatedDefaultValue.isPresent()) verifyEqual(annotatedDefaultValue, fixedValue);
-      return PropertyImp.createFixed(this, m, m.getName(), type, fixedValue.get());
+      return PropertyImp.createFixed(this, m, m.getName(), type, fixedValue.get(), annotationHandler);
     }
     else if(function.isPresent()) {
       verify(!annotatedDefaultValue.isPresent());
-      return PropertyImp.createComputed(this, m, type, function.get());
+      return PropertyImp.createComputed(this, m, type, function.get(), annotationHandler);
     }
     else{
       final Opt<V> defaultValue = annotatedDefaultValue
@@ -393,7 +399,8 @@ public abstract class BeanTypeSupport<T> extends ObjectTypeSupport<T> implements
         m,
         type,
         defaultValue,
-        annotationHandler.annotatedAsKey(m)
+        annotationHandler.annotatedAsKey(m),
+        annotationHandler
       );
     }
   }
@@ -423,7 +430,7 @@ public abstract class BeanTypeSupport<T> extends ObjectTypeSupport<T> implements
   }
 
   private <V> Function<T, V> unsupported() {
-    return t->{throw new UnsupportedOperationException();};
+    return _->{throw new UnsupportedOperationException();};
   }
 
   static final JsonNode parseTolerant(final TypeSupport<?> type, final JsonFactory jf, final String string) {

@@ -1,5 +1,6 @@
 package com.github.gv2011.util.csv;
 
+import static com.github.gv2011.util.CollectionUtils.pair;
 import static com.github.gv2011.util.Verify.verify;
 import static com.github.gv2011.util.ex.Exceptions.call;
 import static com.github.gv2011.util.icol.ICollections.toIList;
@@ -8,7 +9,6 @@ import static com.github.gv2011.util.icol.ICollections.toIMap;
 import java.io.Reader;
 import java.util.Map.Entry;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -24,8 +24,10 @@ import com.github.gv2011.util.beans.BeanType;
 import com.github.gv2011.util.beans.ExtendedBeanBuilder;
 import com.github.gv2011.util.beans.Property;
 import com.github.gv2011.util.bytes.Bytes;
+import com.github.gv2011.util.icol.ICollections;
 import com.github.gv2011.util.icol.IList;
 import com.github.gv2011.util.icol.IMap;
+import com.github.gv2011.util.icol.ISortedMap;
 import com.github.gv2011.util.icol.Opt;
 
 public class DefaultCsvEngine implements CsvEngine{
@@ -35,17 +37,66 @@ public class DefaultCsvEngine implements CsvEngine{
     return stream(csvFile, format, beanClass).collect(toIList());
   }
 
-  private <B> Stream<B> stream(final Bytes csvFile, final CsvFormat format, final Class<B> beanClass) {
-    final Function<CSVRecord,B> converter = createConverter(format, beanClass);
-    final Reader csv = csvFile.removeBom().reader();
+  @Override
+  public <K,B> IList<Entry<K, B>> readEntries(Bytes csvFile, CsvFormat format, Class<B> beanClass, Function<String,K> keyParser) {
+    verify(format.tryGetKeyColumnName().isPresent(), ()->"Key column name is not specified.");
+    return streamEntries(csvFile, format, beanClass, keyParser).collect(toIList());
+  }
+
+  @Override
+  public XStream<IMap<String, String>> readAsMaps(Reader csv) {
+    final CSVParser csvParser = createCSVParser(csv, new CsvFormat(){});
+    final ISortedMap<String, Integer> headerMap = headerMap(csvParser);
+    return stream(csvParser).map(r->convertToMap(headerMap, r));
+  }
+
+  private IMap<String, String> convertToMap(ISortedMap<String, Integer> headerMap, CSVRecord record){
+    return new RecordMap(headerMap, record);
+  }
+
+  private ISortedMap<String, Integer> headerMap(CSVParser csvParser){
+    return ICollections.sortedMapFrom(csvParser.getHeaderMap());
+  }
+
+  private <B> XStream<B> stream(final Bytes csvFile, final CsvFormat format, final Class<B> beanClass) {
+    return
+      stream(csvFile.removeBom().reader(), format)
+      .map(createConverter(format, beanClass))
+    ;
+  }
+
+  private <K,B> XStream<Entry<K,B>> streamEntries(final Bytes csvFile, final CsvFormat format, final Class<B> beanClass, Function<String,K> keyParser) {
+    final Function<CSVRecord, B> converter = createConverter(format, beanClass);
+    final String keyColumnName = format.tryGetKeyColumnName().get();
+    return
+      stream(csvFile.removeBom().reader(), format)
+      .map(record -> pair(
+        keyParser.apply(getValue(record, keyColumnName)),
+        converter.apply(record)
+      ))
+    ;
+  }
+
+  private <B> XStream<CSVRecord> stream(final Reader csv, final CsvFormat format) {
+    return stream(createCSVParser(csv, format));
+  }
+
+  private CSVParser createCSVParser(final Reader csv, final CsvFormat format){
+    return verify(
+      call(()->CSVParser
+        .builder()
+        .setFormat(convertFormat(format))
+        .setReader(csv)
+        .get()
+      ),
+      p->p.getHeaderNames().stream().allMatch(StringUtils::isTrimmed)
+    );
+  }
+
+  private <B> XStream<CSVRecord> stream(CSVParser csvParser) {
     return XStream
       .fromIterator(
         call(()->{
-          final CSVParser csvParser = CSVParser.builder()
-            .setFormat(convertFormat(format))
-            .setReader(csv)
-            .get()
-          ;
           try{
             csvParser.getHeaderNames().forEach(h->verify(h, StringUtils::isTrimmed));
             return csvParser.iterator();
@@ -56,8 +107,7 @@ public class DefaultCsvEngine implements CsvEngine{
           }
         })
       )
-      .onClose(()->call(csv::close))
-      .map(converter)
+      .onClose(()->call(csvParser::close))
     ;
   }
 
@@ -74,13 +124,9 @@ public class DefaultCsvEngine implements CsvEngine{
         )
       )
     ;
-
     final IMap<String, Property<?>> propsByColumns = beanType.properties().entrySet().stream()
-      .filter(e->format.tryGetColumnName(e.getKey()).isPresent())
-      .collect(toIMap(
-          e->format.tryGetColumnName(e.getKey()).get(),
-          Entry::getValue
-      ))
+      .flatMap(e->format.tryGetColumnName(e.getValue()).map(cn->pair(cn, e.getValue())).stream())
+      .collect(toIMap())
     ;
     final IMap<Property<?>, String> fixedValues = beanType.properties().entrySet().stream()
       .filter(e->format.tryGetValue(e.getKey()).isPresent())

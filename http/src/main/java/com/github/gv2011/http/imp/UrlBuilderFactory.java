@@ -36,6 +36,13 @@ public final class UrlBuilderFactory implements UrlBuilder.Factory{
     }
 
     @Override
+    public UrlBuilder addPathElements(String... elements) {
+      //TODO Check if this is fully compatible with com.github.gv2011.util.UrlEncoding.
+      b.appendPathSegments(elements);
+      return this;
+    }
+
+    @Override
     public UrlBuilder setQuery(final IMap<String, String> query) {
       return setQuery(query.entrySet().stream());
     }
@@ -53,9 +60,16 @@ public final class UrlBuilderFactory implements UrlBuilder.Factory{
     }
 
     @Override
+    public UrlBuilder addQueryParameter(String name, String value) {
+      b.addParameter(name, value);
+      return this;
+    }
+
+    @Override
     public URI build() {
       return call(b::build);
     }
+
   }
 
 }

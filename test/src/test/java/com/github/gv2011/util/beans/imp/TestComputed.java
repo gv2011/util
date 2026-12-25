@@ -13,6 +13,8 @@ import com.github.gv2011.util.beans.Bean;
 import com.github.gv2011.util.beans.Computed;
 import com.github.gv2011.util.beans.Constructor;
 import com.github.gv2011.util.beans.Final;
+import com.github.gv2011.util.beans.ValueVerifier;
+import com.github.gv2011.util.beans.Verifier;
 
 public class TestComputed {
 
@@ -39,7 +41,12 @@ public class TestComputed {
   public static interface BeanA extends Bean{
     Integer a();
     @Computed
+    @Verifier(VerifierB.class)
     Integer b();
+    static class VerifierB implements ValueVerifier<Integer>{
+      @Override
+      public boolean isValid(final Integer value) {return value > 0;}
+    }
   }
 
   public static final class BeanAImp implements BeanA{

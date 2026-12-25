@@ -83,10 +83,10 @@ final class DefaultElementaryTypeHandlerFactory implements ElementaryTypeHandler
     ;
   }
 
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings({ "unchecked", "rawtypes" })
   <T> Opt<ElementaryTypeHandler<T>> tryGetTypeHandler(final Class<T> clazz) {
     @Nullable AbstractElementaryTypeHandler<?> result;
-    if(clazz.isEnum()) result = new EnumTypeHandler<>(clazz.asSubclass(Enum.class));
+    if(clazz.isEnum()) result = new EnumTypeHandler(clazz.asSubclass(Enum.class));
     else if(clazz.equals(String.class)) result = new StringType();
     else if(clazz.equals(Nothing.class)) result = new NothingType();
     else if(clazz.equals(Boolean.class)) result = new BooleanType();

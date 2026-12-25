@@ -21,11 +21,11 @@ final class UnixSha512CryptHashImp extends AbstractTypedString<UnixSha512CryptHa
   private final String hash;
 
 
-  UnixSha512CryptHashImp(String password) {
+  UnixSha512CryptHashImp(final String password) {
     this(ByteUtils.asUtf8(password).content());
   }
 
-  UnixSha512CryptHashImp(Bytes password) {
+  UnixSha512CryptHashImp(final Bytes password) {
     hash = OpenBSDBCrypt.generate(toChars(password), generateSalt().toByteArray(), 16);
   }
 
@@ -41,12 +41,12 @@ final class UnixSha512CryptHashImp extends AbstractTypedString<UnixSha512CryptHa
   }
 
   @Override
-  public boolean verify(String password) {
+  public boolean verify(final String password) {
     return verify(ByteUtils.asUtf8(password).content());
   }
 
   @Override
-  public boolean verify(Bytes password) {
+  public boolean verify(final Bytes password) {
     return OpenBSDBCrypt.checkPassword(hash, toChars(password));
   }
 
@@ -55,8 +55,8 @@ final class UnixSha512CryptHashImp extends AbstractTypedString<UnixSha512CryptHa
     return hash;
   }
 
-  private static char[] toChars(Bytes password) {
-    char[] passwordChars = new char[password.size()];
+  private static char[] toChars(final Bytes password) {
+    final char[] passwordChars = new char[password.size()];
     for (int i = 0; i < password.size(); i++) {
       passwordChars[i] = (char) (password.getByte(i) & 0xFF);
     }
@@ -66,7 +66,7 @@ final class UnixSha512CryptHashImp extends AbstractTypedString<UnixSha512CryptHa
   private static Bytes generateSalt() {
     return ByteUtils.collectBytes(
      intStream(SALT_LENGHT).unordered()
-     .map(i->(int)SALT_CHARS.charAt(RANDOM.nextInt(SALT_CHARS.length())))
+     .map(_->(int)SALT_CHARS.charAt(RANDOM.nextInt(SALT_CHARS.length())))
     );
   }
 

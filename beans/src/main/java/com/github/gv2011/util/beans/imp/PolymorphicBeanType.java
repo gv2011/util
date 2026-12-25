@@ -51,7 +51,7 @@ final class PolymorphicBeanType<T> extends BeanTypeSupport<T> {
           .orElseGet(()->typeNameStrategy.typeName(clazz))
         )
       ));
-      return PropertyImp.createFixed(this, m, typePropertyName.get(), type, fixedValue);
+      return PropertyImp.createFixed(this, m, typePropertyName.get(), type, fixedValue, annotationHandler);
     }
   }
 
@@ -62,6 +62,7 @@ final class PolymorphicBeanType<T> extends BeanTypeSupport<T> {
 
   @Override
   void checkProperties(final ISortedMap<String, PropertyImp<T,?>> properties) {
+    super.checkProperties(properties);
     typePropertyName.ifPresentDo(n->
       verify(
         properties.keySet(),

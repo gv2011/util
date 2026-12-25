@@ -69,7 +69,9 @@ public abstract class BeanFactory{
       if(clazz.getTypeParameters().length!=0)
         whyNot = "parameterized class";
       else{
-        final Opt<Class<?>> beanSuper = getAllInterfaces(clazz).parallelStream().tryFindAny(this::isBeanClass);
+        final Opt<Class<?>> beanSuper = getAllInterfaces(clazz).parallelStream()
+          .filter(s->!s.equals(Bean.class)).tryFindAny(this::isBeanClass)
+        ;
         if(beanSuper.isPresent()) whyNot = format("{} is subclass of bean class {}.", clazz, beanSuper.get());
       }
     }

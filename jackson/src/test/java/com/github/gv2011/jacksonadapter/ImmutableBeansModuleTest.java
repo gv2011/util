@@ -7,8 +7,9 @@ import java.io.IOException;
 
 import org.junit.Test;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
 import com.github.gv2011.util.beans.Bean;
 
 public class ImmutableBeansModuleTest {
@@ -17,9 +18,7 @@ public class ImmutableBeansModuleTest {
   private final ObjectMapper mapper;
 
   public ImmutableBeansModuleTest() {
-      final ObjectMapper mapper = new ObjectMapper();
-      mapper.registerModule(module);
-      this.mapper = mapper;
+      mapper = JsonMapper.builder().addModule(module).build();
   }
 
   public static interface BeanB extends Bean{
@@ -28,7 +27,7 @@ public class ImmutableBeansModuleTest {
   }
 
     @Test
-    public void testSerialize() throws JsonProcessingException {
+    public void testSerialize(){
         final BeanB beanB = createBeanB();
 
         final String serialized = mapper

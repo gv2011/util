@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 import java.util.Optional;
 import java.util.function.Function;
 
+import com.github.gv2011.util.beans.AnnotationHandler;
 import com.github.gv2011.util.beans.Property;
 import com.github.gv2011.util.icol.ISortedMap;
 import com.github.gv2011.util.icol.Opt;
@@ -18,6 +19,7 @@ public final class PropertyImp<B,T> implements Property<T> {
 
     private final Method method;
     private final String name;
+    private final String externalName;
     private final TypeSupport<T> type;
     private final Opt<T> defaultValue;
     private final Opt<T> fixedValue;
@@ -29,18 +31,24 @@ public final class PropertyImp<B,T> implements Property<T> {
       final Method method,
       final TypeSupport<T> type,
       final Opt<T> defaultValue,
-      final boolean isKey
+      final boolean isKey,
+      final AnnotationHandler annotationHandler
     ) {
-      return new PropertyImp<>(owner, method, method.getName(), type, defaultValue, Opt.empty(), Opt.empty(), isKey);
+      return new PropertyImp<>(
+        owner, method, method.getName(), type, defaultValue, Opt.empty(), Opt.empty(), isKey, annotationHandler
+      );
     }
 
     static <B,T> PropertyImp<B,T> createComputed(
         final BeanTypeSupport<B> owner,
         final Method method,
         final TypeSupport<T> type,
-        final Function<B,T> function
+        final Function<B,T> function,
+        final AnnotationHandler annotationHandler
     ) {
-      return new PropertyImp<>(owner, method, method.getName(), type, Opt.empty(), Opt.empty(), Opt.of(function), false);
+      return new PropertyImp<>(
+        owner, method, method.getName(), type, Opt.empty(), Opt.empty(), Opt.of(function), false, annotationHandler
+      );
     }
 
     static <B,T> PropertyImp<B,T> createFixed(
@@ -48,10 +56,11 @@ public final class PropertyImp<B,T> implements Property<T> {
       final Method method,
       final String name,
       final TypeSupport<T> type,
-      final T fixedValue
+      final T fixedValue,
+      final AnnotationHandler annotationHandler
     ) {
       final Opt<T> fixed = Opt.of(fixedValue);
-      return new PropertyImp<>(owner, method, name, type, fixed, fixed, Opt.empty(), false);
+      return new PropertyImp<>(owner, method, name, type, fixed, fixed, Opt.empty(), false, annotationHandler);
     }
 
     private PropertyImp(
@@ -62,10 +71,12 @@ public final class PropertyImp<B,T> implements Property<T> {
       final Opt<T> defaultValue,
       final Opt<T> fixedValue,
       final Opt<Function<B,T>> function,
-      final boolean isKey
+      final boolean isKey,
+      final AnnotationHandler annotationHandler
     ) {
       this.method = method;
       this.name = name;
+      this.externalName = annotationHandler.externalName(method);
       this.type = type;
       assert fixedValue.isPresent() ? defaultValue.get().equals(fixedValue.get()) : true;
       this.defaultValue = defaultValue;
@@ -85,6 +96,11 @@ public final class PropertyImp<B,T> implements Property<T> {
     @Override
     public String name() {
         return name;
+    }
+
+    @Override
+    public String externalName() {
+      return this.externalName;
     }
 
     @Override

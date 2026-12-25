@@ -118,7 +118,7 @@ public class ContextTest {
 
   private final void doTest() {
       IntStream.range(0,100).parallel()
-      .mapToObj(i->{
+      .mapToObj(_->{
         final Thread t = Thread.currentThread();
         return
           t.getName()+

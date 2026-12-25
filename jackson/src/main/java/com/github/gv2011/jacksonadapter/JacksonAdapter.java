@@ -1,16 +1,6 @@
 package com.github.gv2011.jacksonadapter;
 
-import static com.fasterxml.jackson.core.JsonToken.END_ARRAY;
-import static com.fasterxml.jackson.core.JsonToken.END_OBJECT;
-import static com.fasterxml.jackson.core.JsonToken.FIELD_NAME;
-import static com.fasterxml.jackson.core.JsonToken.START_ARRAY;
-import static com.fasterxml.jackson.core.JsonToken.START_OBJECT;
-import static com.fasterxml.jackson.core.JsonToken.VALUE_FALSE;
-import static com.fasterxml.jackson.core.JsonToken.VALUE_NULL;
-import static com.fasterxml.jackson.core.JsonToken.VALUE_NUMBER_FLOAT;
-import static com.fasterxml.jackson.core.JsonToken.VALUE_NUMBER_INT;
-import static com.fasterxml.jackson.core.JsonToken.VALUE_STRING;
-import static com.fasterxml.jackson.core.JsonToken.VALUE_TRUE;
+
 import static com.github.gv2011.util.CollectionUtils.pair;
 import static com.github.gv2011.util.Verify.notNull;
 import static com.github.gv2011.util.Verify.verify;
@@ -20,9 +10,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.util.Iterator;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
+
 import com.github.gv2011.util.Pair;
 import com.github.gv2011.util.XStream;
 import com.github.gv2011.util.json.Adapter;
@@ -30,21 +18,30 @@ import com.github.gv2011.util.json.JsonNode;
 import com.github.gv2011.util.json.JsonReader;
 import com.github.gv2011.util.json.JsonWriter;
 
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.core.ObjectReadContext;
+import tools.jackson.core.ObjectWriteContext;
+import tools.jackson.core.TokenStreamFactory;
+
+import static tools.jackson.core.JsonToken.*;
+import tools.jackson.core.json.JsonFactory;
+
 public class JacksonAdapter implements Adapter{
 
-    private final JsonFactory jackson;
+    private final TokenStreamFactory jackson;
 
     public JacksonAdapter() {
         this(new JsonFactory());
     }
 
-    public JacksonAdapter(final JsonFactory jackson) {
+    public JacksonAdapter(final TokenStreamFactory jackson) {
         this.jackson = jackson;
     }
 
     @Override
     public JsonWriter newJsonWriter(final Writer out, final boolean compact) {
-        return new JacksonJsonWriter(call(()->jackson.createGenerator(out)));
+        return new JacksonJsonWriter(call(()->jackson.createGenerator(ObjectWriteContext.empty(), out)));
     }
 
 	@Override
@@ -55,7 +52,7 @@ public class JacksonAdapter implements Adapter{
     @Override
     public JsonNode deserialize(final com.github.gv2011.util.json.JsonFactory jsonFactory, final String json) {
         return deserialize(jsonFactory, call(()->{
-            final JsonParser parser = jackson.createParser(json);
+            final JsonParser parser = jackson.createParser(ObjectReadContext.empty(), json);
             parser.nextToken();
             return parser;
         }));
@@ -65,7 +62,7 @@ public class JacksonAdapter implements Adapter{
       return call(()->{
         final JsonToken token = notNull(parser.currentToken());
         final JsonNode result;
-        if(token.equals(VALUE_STRING)) result = jf.primitive(parser.getText());
+        if(token.equals(VALUE_STRING)) result = jf.primitive(parser.getString());
         else if(token.equals(VALUE_NUMBER_FLOAT)) result = jf.primitive(parser.getDecimalValue());
         else if(token.equals(VALUE_NUMBER_INT)) result = jf.primitive(parser.getDecimalValue());
         else if(token.equals(VALUE_NULL)) result = jf.jsonNull();
@@ -125,8 +122,8 @@ public class JacksonAdapter implements Adapter{
         @Override
         public Pair<String,JsonNode> next() {
             return call(()->{
-                verify(in.currentToken().equals(FIELD_NAME));
-                final String key = in.getText();
+                verify(in.currentToken().equals(PROPERTY_NAME));
+                final String key = in.getString();
                 notNull(in.nextToken());
                 final JsonNode value = deserialize(jf, in);
                 return pair(key, value);

@@ -25,7 +25,7 @@ final class AutoElementarySupport {
           .collect(toOpt())
         ;
         if(constructor.isPresent()) {
-            result = Opt.of(s->call(()->clazz.cast(constructor.get().newInstance())));
+            result = Opt.of(_->call(()->clazz.cast(constructor.get().newInstance())));
         }
         else{
           final Opt<Method> factoryMethod = stream(clazz.getMethods())

@@ -4,7 +4,7 @@
   <parent>
     <groupId>com.github.gv2011</groupId>
     <artifactId>parent-gv</artifactId>
-    <version>1.8.1</version>
+    <version>1.9</version>
   </parent>
 
   <artifactId>util-parent</artifactId>
@@ -26,21 +26,26 @@
 
   <licenses>
     <license>
-      <name>The MIT License</name>
+      <name>MIT</name>
       <url>https://opensource.org/licenses/MIT</url>
       <comments>
         The license applies to this Maven artifact, its modules and other content within the GIT repository
-        specified in the scm section of this file.
+        specified in the scm section of this file with the exception of files that specify a different license.
         The copyright years are given by the inceptionYear tag within this file and by the history of the
         GIT repository.
       </comments>
     </license>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://opensource.org/license/apache-2.0</url>
+      <comments>This license applies to files that say so.</comments>
+    </license>
   </licenses>
 
   <properties>
-    <gsoncore.version>0.15.1</gsoncore.version>
-    <util-apis.version>0.17.1</util-apis.version>
-    <logback-adapter.version>1.5.18.2</logback-adapter.version>
+    <gsoncore.version>0.16</gsoncore.version>
+    <util-apis.version>0.17.2</util-apis.version>
+    <logback-adapter.version>1.6.10.1</logback-adapter.version>
   </properties>
 
   <modules>
@@ -52,6 +57,7 @@
     <module>context</module>
     <module>email</module>
     <module>gcol</module>
+    <module>gpath</module>
     <module>h2</module>
     <module>html</module>
     <module>http</module>
@@ -90,7 +96,6 @@
       <dependency>
         <groupId>org.eclipse.angus</groupId>
         <artifactId>angus-activation</artifactId>
-        <version>2.0.3</version><!--$NO-MVN-MAN-VER$--><!--TODO: will be fixed in new parent version-->
         <scope>runtime</scope>
       </dependency>
     </dependencies>

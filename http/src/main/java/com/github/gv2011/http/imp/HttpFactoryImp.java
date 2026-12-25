@@ -73,7 +73,7 @@ public final class HttpFactoryImp implements HttpFactory{
 
   @Override
   public HttpServer createServer(final IList<Pair<Space,RequestHandler>> handlers, final OptionalInt httpPort) {
-    return createServer(handlers, httpPort, Opt.empty(), h->false, OptionalInt.empty());
+    return createServer(handlers, httpPort, Opt.empty(), _->false, OptionalInt.empty());
   }
 
   @Override
@@ -161,7 +161,7 @@ public final class HttpFactoryImp implements HttpFactory{
 
   @Override
   public CertificateHandler createSelfSignedCertificateHandler(
-    Domain domain, Store<RsaKeyPair> keyStore, Store<X509Certificate> certStore
+    final Domain domain, final Store<RsaKeyPair> keyStore, final Store<X509Certificate> certStore
   ) {
     return new SelfSignedCertificateHandler(domain, keyStore, certStore);
   }

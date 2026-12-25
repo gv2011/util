@@ -1,8 +1,10 @@
 package com.github.gv2011.util.gcol;
 
+import static com.github.gv2011.util.CollectionUtils.closeableIterator;
+import static com.github.gv2011.util.CollectionUtils.closeableSpliterator;
+import static com.github.gv2011.util.CollectionUtils.simpleHolder;
+
 import java.util.Comparator;
-import java.util.Iterator;
-import java.util.Optional;
 import java.util.Spliterator;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -24,7 +26,10 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.github.gv2011.util.CloseableIterator;
+import com.github.gv2011.util.CloseableSpliterator;
 import com.github.gv2011.util.Comparison;
+import com.github.gv2011.util.Holder;
 import com.github.gv2011.util.XStream;
 import com.github.gv2011.util.icol.Opt;
 
@@ -33,33 +38,35 @@ final class XStreamImp<T> implements XStream<T> {
     @SuppressWarnings("unused")
     private static final Logger LOG = LoggerFactory.getLogger(XStreamImp.class);
 
-    static <E> XStreamImp<E> xStream(final Stream<E> s){
+    static <E> XStream<E> xStream(final Stream<E> s){
       if(s instanceof XStreamImp) return (XStreamImp<E>)s;
       else return wrap(s);
     }
 
-    static <E> XStreamImp<E> pStream(final Stream<E> s){
+    static <E> XStream<E> pStream(final Stream<E> s){
       return xStream(s).parallel();
     }
 
-    private static <E> XStreamImp<E> wrap(final Stream<E> s){
-      return new XStreamImp<>(s);
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static <E> XStream<E> wrap(final Stream<E> s){
+      return XStream.class.isInstance(s) ? (XStream) s : new XStreamImp<>(s);
     }
 
     private final Stream<T> delegate;
 
     private XStreamImp(final Stream<T> delegate) {
+      assert !(delegate instanceof XStream);
       this.delegate = delegate;
     }
 
     @Override
-    public Iterator<T> iterator() {
-      return delegate.iterator();
+    public CloseableIterator<T> iterator() {
+      return closeableIterator(delegate.iterator(), this::close);
     }
 
     @Override
-    public Spliterator<T> spliterator() {
-      return delegate.spliterator();
+    public CloseableSpliterator<T> spliterator() {
+      return closeableSpliterator(delegate.spliterator(), this::close);
     }
 
     @Override
@@ -74,12 +81,12 @@ final class XStreamImp<T> implements XStream<T> {
 
     @Override
     public XStream<T> sequential() {
-      return wrap(delegate.sequential());
+      return isParallel() ? wrap(delegate.sequential()) : this;
     }
 
     @Override
-    public XStreamImp<T> parallel() {
-      return wrap(delegate.parallel());
+    public XStream<T> parallel() {
+      return isParallel() ? this : wrap(delegate.parallel());
     }
 
     @Override
@@ -169,91 +176,122 @@ final class XStreamImp<T> implements XStream<T> {
 
     @Override
     public void forEach(final Consumer<? super T> action) {
-      delegate.forEach(action);
+      try{delegate.forEach(action);}
+      finally{close();}
     }
 
     @Override
     public void forEachOrdered(final Consumer<? super T> action) {
-      delegate.forEachOrdered(action);
+      try{delegate.forEachOrdered(action);}
+      finally{close();}
     }
 
     @Override
     public Object[] toArray() {
-      return delegate.toArray();
+      try{return delegate.toArray();}
+      finally{close();}
     }
 
     @Override
     public <A> A[] toArray(final IntFunction<A[]> generator) {
-      return delegate.toArray(generator);
+      try{return delegate.toArray(generator);}
+      finally{close();}
     }
 
     @Override
     public T reduce(final T identity, final BinaryOperator<T> accumulator) {
-      return delegate.reduce(identity, accumulator);
+      try{return delegate.reduce(identity, accumulator);}
+      finally{close();}
     }
 
     @Override
-    public Optional<T> reduce(final BinaryOperator<T> accumulator) {
-      return delegate.reduce(accumulator);
+    public Opt<T> tryReduce(final BinaryOperator<T> accumulator) {
+      try{return Opt.ofOptional(delegate.reduce(accumulator));}
+      finally{close();}
     }
 
     @Override
     public <U> U reduce(
       final U identity, final BiFunction<U, ? super T, U> accumulator, final BinaryOperator<U> combiner
     ) {
-      return delegate.reduce(identity, accumulator, combiner);
+      try{return delegate.reduce(identity, accumulator, combiner);}
+      finally{close();}
     }
 
     @Override
     public <R> R collect(
       final Supplier<R> supplier, final BiConsumer<R, ? super T> accumulator, final BiConsumer<R, R> combiner
     ) {
-      return delegate.collect(supplier, accumulator, combiner);
+      try{return delegate.collect(supplier, accumulator, combiner);}
+      finally{close();}
     }
 
     @Override
     public <R, A> R collect(final Collector<? super T, A, R> collector) {
-      return delegate.collect(collector);
+      try{return delegate.collect(collector);}
+      finally{close();}
     }
 
     @Override
-    public Optional<T> min(final Comparator<? super T> comparator) {
-      return delegate.min(comparator);
+    public Opt<T> tryGetMin(final Comparator<? super T> comparator) {
+      try{return Opt.ofOptional(delegate.min(comparator));}
+      finally{close();}
     }
 
     @Override
-    public Optional<T> max(final Comparator<? super T> comparator) {
-      return delegate.max(comparator);
+    public Opt<T> tryGetMax(final Comparator<? super T> comparator) {
+      try{return Opt.ofOptional(delegate.max(comparator));}
+      finally{close();}
     }
 
     @Override
     public long count() {
-      return delegate.count();
+      try{return delegate.count();}
+      finally{close();}
     }
 
     @Override
     public boolean anyMatch(final Predicate<? super T> predicate) {
-      return delegate.anyMatch(predicate);
+      try{return delegate.anyMatch(predicate);}
+      finally{close();}
     }
 
     @Override
     public boolean allMatch(final Predicate<? super T> predicate) {
-      return delegate.allMatch(predicate);
+      try{return delegate.allMatch(predicate);}
+      finally{close();}
     }
 
     @Override
     public boolean noneMatch(final Predicate<? super T> predicate) {
-      return delegate.noneMatch(predicate);
+      try{return delegate.noneMatch(predicate);}
+      finally{close();}
     }
 
     @Override
-    public Optional<T> findFirst() {
-      return delegate.findFirst();
+    public Opt<T> tryFindFirst() {
+      try{return Opt.ofOptional(delegate.findFirst());}
+      finally{close();}
     }
 
     @Override
-    public Optional<T> findAny() {
-      return delegate.findAny();
+    public Opt<T> tryFindLast() {
+      final Spliterator<T> spliterator = delegate.spliterator();
+      if(!spliterator.hasCharacteristics(Spliterator.ORDERED)) {
+        return tryFindAny();
+      }
+      else{
+        while(spliterator.trySplit()!=null){};
+        Holder<T> last = simpleHolder();
+        while(spliterator.tryAdvance(last::set)){};
+        return last.tryGet();
+      }
+    }
+
+    @Override
+    public Opt<T> tryFindAny() {
+      try{return Opt.ofOptional(delegate.findAny());}
+      finally{close();}
     }
 
     @Override

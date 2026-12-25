@@ -5,6 +5,7 @@ import java.util.ListIterator;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
+import com.github.gv2011.util.ann.Nullable;
 import com.github.gv2011.util.icol.Nothing;
 
 
@@ -22,6 +23,11 @@ final class IEmpty implements Nothing{
   @Override
   public int hashCode() {
     return Nothing.HASH_CODE;
+  }
+
+  @Override
+  public @Nullable Object orNull() {
+    return null;
   }
 
   @Override
@@ -75,4 +81,5 @@ final class IEmpty implements Nothing{
       throw new UnsupportedOperationException();
     }
   }
+
 }

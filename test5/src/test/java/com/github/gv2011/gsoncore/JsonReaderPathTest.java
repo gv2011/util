@@ -1,6 +1,8 @@
 /*
+ * This file is a Derivative Work of Gson (https://github.com/google/gson).
+ *
  * Copyright (C) 2014 Google Inc.
- * Copyright (C) 2016-2024 Vinz (https://github.com/gv2011)
+ * Copyright (C) 2016-2026 Vinz (https://github.com/gv2011)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,13 +19,17 @@
 
 package com.github.gv2011.gsoncore;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.io.StringReader;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("resource")
-public class JsonReaderPathTest extends TestCase {
-  public void testPath() {
+public class JsonReaderPathTest{
+
+  @Test
+  void testPath() {
     try(GsonReader reader = new GsonReader(
       new StringReader("{\"a\":[2,true,false,null,\"b\",{\"c\":\"d\"},[3]]}")
     )){
@@ -65,8 +71,9 @@ public class JsonReaderPathTest extends TestCase {
     }
   }
 
-  public void testObjectPath() {
-    GsonReader reader = new GsonReader(new StringReader("{\"a\":1,\"b\":2}"));
+  @Test
+  void testObjectPath() {
+    final GsonReader reader = new GsonReader(new StringReader("{\"a\":1,\"b\":2}"));
     assertEquals("$", reader.getPath());
 
     reader.peek();
@@ -105,8 +112,9 @@ public class JsonReaderPathTest extends TestCase {
     assertEquals("$", reader.getPath());
   }
 
-  public void testArrayPath() {
-    GsonReader reader = new GsonReader(new StringReader("[1,2]"));
+  @Test
+  void testArrayPath() {
+    final GsonReader reader = new GsonReader(new StringReader("[1,2]"));
     assertEquals("$", reader.getPath());
 
     reader.peek();
@@ -135,8 +143,9 @@ public class JsonReaderPathTest extends TestCase {
     assertEquals("$", reader.getPath());
   }
 
-  public void testMultipleTopLevelValuesInOneDocument() {
-    GsonReader reader = new GsonReader(new StringReader("[][]"), true);
+  @Test
+  void testMultipleTopLevelValuesInOneDocument() {
+    final GsonReader reader = new GsonReader(new StringReader("[][]"), true);
     //reader.setLenient(true);
     reader.readArrayStart();
     reader.readArrayEnd();
@@ -146,23 +155,26 @@ public class JsonReaderPathTest extends TestCase {
     assertEquals("$", reader.getPath());
   }
 
-  public void testSkipArrayElements() {
-    GsonReader reader = new GsonReader(new StringReader("[1,2,3]"));
+  @Test
+  void testSkipArrayElements() {
+    final GsonReader reader = new GsonReader(new StringReader("[1,2,3]"));
     reader.readArrayStart();
     reader.skipValue();
     reader.skipValue();
     assertEquals("$[2]", reader.getPath());
   }
 
-  public void testSkipObjectNames() {
-    GsonReader reader = new GsonReader(new StringReader("{\"a\":1}"));
+  @Test
+  void testSkipObjectNames() {
+    final GsonReader reader = new GsonReader(new StringReader("{\"a\":1}"));
     reader.readObjectStart();
     reader.skipValue();
     assertEquals("$.null", reader.getPath());
   }
 
-  public void testSkipObjectValues() {
-    GsonReader reader = new GsonReader(new StringReader("{\"a\":1,\"b\":2}"));
+  @Test
+  void testSkipObjectValues() {
+    final GsonReader reader = new GsonReader(new StringReader("{\"a\":1,\"b\":2}"));
     reader.readObjectStart();
     reader.readName();
     reader.skipValue();
@@ -171,15 +183,17 @@ public class JsonReaderPathTest extends TestCase {
     assertEquals("$.b", reader.getPath());
   }
 
-  public void testSkipNestedStructures() {
-    GsonReader reader = new GsonReader(new StringReader("[[1,2,3],4]"));
+  @Test
+  void testSkipNestedStructures() {
+    final GsonReader reader = new GsonReader(new StringReader("[[1,2,3],4]"));
     reader.readArrayStart();
     reader.skipValue();
     assertEquals("$[1]", reader.getPath());
   }
 
-  public void testArrayOfObjects() {
-    GsonReader reader = new GsonReader(new StringReader("[{},{},{}]"));
+  @Test
+  void testArrayOfObjects() {
+    final GsonReader reader = new GsonReader(new StringReader("[{},{},{}]"));
     reader.readArrayStart();
     assertEquals("$[0]", reader.getPath());
     reader.readObjectStart();
@@ -198,8 +212,9 @@ public class JsonReaderPathTest extends TestCase {
     assertEquals("$", reader.getPath());
   }
 
-  public void testArrayOfArrays() {
-    GsonReader reader = new GsonReader(new StringReader("[[],[],[]]"));
+  @Test
+  void testArrayOfArrays() {
+    final GsonReader reader = new GsonReader(new StringReader("[[],[],[]]"));
     reader.readArrayStart();
     assertEquals("$[0]", reader.getPath());
     reader.readArrayStart();

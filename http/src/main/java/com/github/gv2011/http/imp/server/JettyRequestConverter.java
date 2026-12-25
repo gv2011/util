@@ -1,67 +1,70 @@
 package com.github.gv2011.http.imp.server;
 
-import static com.github.gv2011.util.CollectionUtils.stream;
 import static com.github.gv2011.util.CollectionUtils.toSingle;
 import static com.github.gv2011.util.Verify.verify;
 import static com.github.gv2011.util.Verify.verifyEqual;
+import static com.github.gv2011.util.bytes.ByteUtils.copyFromStream;
+import static com.github.gv2011.util.bytes.DataTypes.APPLICATION_OCTET_STREAM;
 import static com.github.gv2011.util.ex.Exceptions.call;
+import static com.github.gv2011.util.ex.Exceptions.callWithCloseable;
 import static com.github.gv2011.util.ex.Exceptions.format;
-import static com.github.gv2011.util.icol.ICollections.asList;
+import static com.github.gv2011.util.icol.ICollections.listFrom;
+import static com.github.gv2011.util.icol.ICollections.sortedMapFrom;
 import static com.github.gv2011.util.icol.ICollections.toIList;
 import static com.github.gv2011.util.icol.ICollections.toISortedMap;
 import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.flatMapping;
+import static java.util.stream.Collectors.groupingBy;
+import static org.eclipse.jetty.http.HttpHeader.CONTENT_TYPE;
+import static org.eclipse.jetty.http.HttpHeader.HOST;
 import static org.slf4j.LoggerFactory.getLogger;
 
-import java.nio.charset.Charset;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map.Entry;
-import java.util.Optional;
 
 import javax.net.ssl.ExtendedSSLSession;
 import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SNIServerName;
 import javax.net.ssl.SSLPeerUnverifiedException;
 
+import org.eclipse.jetty.http.HttpField;
+import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.util.HostPort;
 import org.slf4j.Logger;
 
 import com.github.gv2011.http.imp.HttpFactoryImp;
 import com.github.gv2011.util.BeanUtils;
-import com.github.gv2011.util.StringUtils;
-import com.github.gv2011.util.bytes.ByteUtils;
 import com.github.gv2011.util.bytes.Bytes;
 import com.github.gv2011.util.bytes.DataType;
-import com.github.gv2011.util.bytes.DataTypes;
 import com.github.gv2011.util.bytes.TypedBytes;
 import com.github.gv2011.util.http.Method;
 import com.github.gv2011.util.http.Request;
 import com.github.gv2011.util.icol.IList;
 import com.github.gv2011.util.icol.ISortedMap;
 import com.github.gv2011.util.icol.Opt;
+import com.github.gv2011.util.icol.Path;
 import com.github.gv2011.util.sec.CertificateChain;
 import com.github.gv2011.util.sec.Domain;
 import com.github.gv2011.util.sec.SecUtils;
 import com.github.gv2011.util.tstr.TypedString;
 
-import jakarta.servlet.http.HttpServletRequest;
+final class JettyRequestConverter {
 
-final class RequestConverter {
-
-  private static final Logger LOG = getLogger(RequestConverter.class);
+  private static final Logger LOG = getLogger(JettyRequestConverter.class);
 
   private final HttpFactoryImp http;
 
-  RequestConverter(final HttpFactoryImp http) {
+  JettyRequestConverter(final HttpFactoryImp http) {
     this.http = http;
   }
 
-  final Request convert(final HttpServletRequest request) {
-    final Domain host = Opt.ofNullable(request.getHeader("Host"))
-      .map(String::trim)
-      .filter(not(String::isEmpty))
-      .map(this::stripPort)
-      .map(Domain::parse)
+
+  final Request convert(final org.eclipse.jetty.server.Request request) {
+
+    final ISortedMap<String, IList<String>> headers = getHeaders(request);
+
+    final Domain host = Opt.of(getHost(headers))
       .filter(not(Domain::isInetAddress))
       .orElse(Domain.LOCALHOST)
     ;
@@ -86,43 +89,19 @@ final class RequestConverter {
 
     final Method method = TypedString.create(Method.class, request.getMethod());
 
-    final IList<String> path = http.decodePath(request.getRequestURI());
+    final Path path = http.decodePath(request.getHttpURI().getPath());
 
-    final ISortedMap<String, IList<String>> parameters =
-      request.getParameterMap().entrySet().stream().collect(toISortedMap(
-        Entry::getKey,
-        e->asList(e.getValue())
-      ))
-    ;
+    final ISortedMap<String, IList<String>> parameters = getParameters(request);
 
     final Opt<TypedBytes> entity;
-    final Optional<Long> length = request.getContentLengthLong()==-1 ? Optional.empty() : Optional.of(request.getContentLengthLong());
-    final Bytes bytes = length
-      .map(l->ByteUtils.copyFromStream(call(request::getInputStream), l))
-      .orElseGet(()->ByteUtils.copyFromStream(request::getInputStream))
-    ;
-    if(bytes.isEmpty()) {
-      entity = Opt.empty();
-    } else{
-      final DataType dataType = Opt.ofNullable(request.getContentType())
-        .map(t->
-          Opt.ofNullable(request.getCharacterEncoding())
-          .map(cs->DataType.parse(t).withCharset(Charset.forName(cs)))
-          .orElseGet(()->DataType.parse(t))
-        )
-        .orElse(DataTypes.APPLICATION_OCTET_STREAM)
-      ;
-      entity = Opt.of(bytes.typed(dataType));
+    {
+      final Opt<Long> length = Opt.of(request.getLength()).filter(l->l.longValue()!=-1);
+      final Opt<Bytes> bytes = Opt.of(readContent(request, length)).filter(not(Bytes::isEmpty));
+      entity = bytes.map(b->b.typed(getDataType(headers)));
     }
 
-    final ISortedMap<String, IList<String>> headers = stream(request.getHeaderNames().asIterator())
-      .collect(toISortedMap(
-        name -> name,
-        name -> stream(request.getHeaders(name).asIterator()).collect(toIList())
-      ))
-    ;
-
     return BeanUtils.beanBuilder(Request.class)
+      .set(Request::from).to(request.getConnectionMetaData().getRemoteSocketAddress())
       .set(Request::host).to(host)
       .set(Request::secure).to(secure)
       .set(Request::peerCertificateChain).to(peerCertificateChain)
@@ -135,11 +114,73 @@ final class RequestConverter {
     ;
   }
 
-  private String stripPort(final String hostAndOptionalPort) {
-    final IList<String> parts = StringUtils.split(hostAndOptionalPort, ':');
-    verify(parts.size()==1 || parts.size()==2);
-    return parts.get(0).trim();
+  private static final ISortedMap<String, IList<String>> getHeaders(
+    final org.eclipse.jetty.server.Request jettyRequest
+  ) {
+    return sortedMapFrom(
+      jettyRequest.getHeaders().stream()
+      .collect(groupingBy(
+        HttpField::getName,
+        flatMapping(f->f.getValueList().stream(), toIList()))
+      )
+    );
   }
+
+  private static String getHeaderValue(
+    final ISortedMap<String, IList<String>> headers, final HttpHeader header
+  ){
+    return headers.get(header.lowerCaseName()).single();
+  }
+
+
+  private static Domain getHost(final ISortedMap<String, IList<String>> headers){
+    return Domain.parse(
+      new HostPort(
+        verify(
+          getHeaderValue(headers, HOST),
+          h->!h.contains("%"),
+          h->format("Host header is percent-encoded (unsupported): {}", h)
+        )
+      )
+      .getHost()
+    );
+  }
+
+  private static ISortedMap<String, IList<String>> getParameters(final org.eclipse.jetty.server.Request jettyRequest){
+    return
+      call(()->org.eclipse.jetty.server.Request.getParameters(jettyRequest)).stream()
+      .collect(toISortedMap(
+        f->f.getName(),
+        f->listFrom(f.getValues())
+      ))
+    ;
+  }
+
+  private static Bytes readContent(final org.eclipse.jetty.server.Request jettyRequest, final Opt<Long> length){
+    return callWithCloseable(
+      ()->org.eclipse.jetty.server.Request.asInputStream(jettyRequest),
+      s->{
+        return length
+          .map(l->copyFromStream(s, l))
+          .orElseGet(()->copyFromStream(()->s))
+        ;
+      }
+    );
+  }
+
+  private static DataType getDataType(final ISortedMap<String, IList<String>> headers){
+    return tryGetHeaderValue(headers, CONTENT_TYPE)
+      .map(t->DataType.parse(t))
+      .orElse(APPLICATION_OCTET_STREAM)
+    ;
+  }
+
+  private static Opt<String> tryGetHeaderValue(
+    final ISortedMap<String, IList<String>> headers, final HttpHeader header
+  ){
+    return headers.get(header.lowerCaseName()).asOpt();
+  }
+
 
   private void checkSelectedServerCertificate(final Domain host, final ExtendedSSLSession session) {
     verifyEqual(Domain.from(((X509Certificate)session.getLocalCertificates()[0]).getSubjectX500Principal()), host);

@@ -185,7 +185,7 @@ public class AcmeCertHandler implements CertificateHandler, AutoCloseableNt{
     if(bucket!=before) LOG.info("Bucket increased to: {} (bucket time: {}).", bucket, lastBucketFill);
   }
 
-  @SuppressWarnings("deprecation") //TODO change polling
+  //TODO change polling
   private ServerCertificate orderCertificate(final DomainEntry entry) {
     assert Thread.holdsLock(lock);
     checkTokenCanBeSet(entry.domain());
@@ -215,7 +215,7 @@ public class AcmeCertHandler implements CertificateHandler, AutoCloseableNt{
         LOG.info("Activated token, triggering.");
         call(challenge::trigger);
 
-        waitForSuccess("Challenge", challenge::getStatus, challenge::update);
+        waitForSuccess("Challenge", challenge::getStatus, challenge::fetch);
       }
       LOG.info("Challenge successful.");
 
@@ -224,7 +224,7 @@ public class AcmeCertHandler implements CertificateHandler, AutoCloseableNt{
       call(()->csrb.sign(entry.key().asKeyPair()));
 
       call(()->order.execute(csrb.getEncoded()));
-      waitForSuccess("Order", order::getStatus, order::update);
+      waitForSuccess("Order", order::getStatus, order::fetch);
 
       final Certificate certificate = order.getCertificate();
       LOG.info("Received certificate chain..");

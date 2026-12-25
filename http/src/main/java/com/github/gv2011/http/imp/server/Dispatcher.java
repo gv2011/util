@@ -3,13 +3,13 @@ package com.github.gv2011.http.imp.server;
 import static com.github.gv2011.util.CollectionUtils.pair;
 import static com.github.gv2011.util.CollectionUtils.tryGet;
 import static com.github.gv2011.util.ex.Exceptions.call;
+import static com.github.gv2011.util.ex.Exceptions.callWithCloseable;
 import static com.github.gv2011.util.ex.Exceptions.format;
 import static com.github.gv2011.util.icol.ICollections.pathFrom;
 import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.joining;
 import static org.slf4j.LoggerFactory.getLogger;
 
-import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,8 +17,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpStatus;
-import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.io.Content;
+import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.util.Callback;
 import org.eclipse.jetty.util.URIUtil;
 import org.slf4j.Logger;
 
@@ -37,14 +40,16 @@ import com.github.gv2011.util.icol.Opt;
 import com.github.gv2011.util.icol.Path;
 import com.github.gv2011.util.sec.Domain;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.ServletOutputStream;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
-final class Dispatcher extends AbstractHandler {
+final class Dispatcher extends Handler.Abstract {
 
   private static final Logger LOG = getLogger(Dispatcher.class);
+
+  private static interface Finish{
+    void done();
+    void redirect(String url);
+    void notFound(Opt<String> message);
+  }
+
 
   private final HttpFactoryImp http;
   private final IList<Pair<Space,RequestHandler>> handlers;
@@ -54,7 +59,7 @@ final class Dispatcher extends AbstractHandler {
   private final Predicate<Domain> isHttpsHost;
 
   private final Consumer<Domain> httpsActivator;
-  private final RequestConverter requestConverter;
+  private final JettyRequestConverter requestConverter;
 
   Dispatcher(
     final HttpFactoryImp http,
@@ -66,7 +71,7 @@ final class Dispatcher extends AbstractHandler {
     this.isHttpsHost = isHttpsHost;
     this.handlers = handlers;
     this.httpsActivator = httpsActivator;
-    this.requestConverter = new RequestConverter(http);
+    this.requestConverter = new JettyRequestConverter(http);
   }
 
   @Override
@@ -75,15 +80,45 @@ final class Dispatcher extends AbstractHandler {
   }
 
   @Override
-  public void handle(
-      final String target,
-      final org.eclipse.jetty.server.Request baseRequest,
-      final HttpServletRequest servletRequest,
-      final HttpServletResponse servletResponse
-  ) throws IOException, ServletException {
+  public boolean handle(
+    final org.eclipse.jetty.server.Request jettyRequest,
+    final org.eclipse.jetty.server.Response response,
+    final Callback callback
+  ) throws Exception {
+    final Finish finish = new Finish(){
+      @Override
+      public void done() {callback.succeeded();}
+      @Override
+      public void redirect(final String url) {
+        org.eclipse.jetty.server.Response.sendRedirect(
+          jettyRequest, response, callback, HttpStatus.MOVED_PERMANENTLY_301, url, false
+        );
+      }
+      @Override
+      public void notFound(final Opt<String> message) {
+        org.eclipse.jetty.server.Response.writeError(
+          jettyRequest, response, callback, HttpStatus.NOT_FOUND_404, message.orNull()
+        );
+      }
+    };
+    tryConvert(jettyRequest).ifPresentDoOrElse(
+      r->{
+        handle(r, jettyRequest.getHttpURI().getQuery(), response, finish);
+      },
+      ()->{
+        finish.notFound(Opt.empty());
+      }
+    );
+    return true;
+  }
 
-    final Opt<Request> request = tryConvert(servletRequest);
-    final boolean secure = servletRequest.isSecure();
+
+  private void handle(
+    final Request request,
+    final String query,
+    final org.eclipse.jetty.server.Response jettyResponse,
+    final Finish finish
+  ) throws Exception {
 
     try{
 
@@ -102,18 +137,18 @@ final class Dispatcher extends AbstractHandler {
         response = token.map(http::createResponse);
       }
       else{
-        final Opt<Domain> redirectHost = getRedirectTargetHost(request, secure);
+        final Opt<Domain> redirectHost = getRedirectTargetHost(request);
         if(redirectHost.isPresent()){
           //Redirect to https
-          if(!secure){ //Ensure domain is activated if request is plain.
+          if(!request.secure()){ //Ensure domain is activated if request is plain.
             httpsActivator.accept(redirectHost.get());
           }
           redirectUrl = Opt.of(URIUtil.newURI(
             "https",
             redirectHost.get().toAscii(),
             443,
-            baseRequest.getRequestURI(),
-            baseRequest.getQueryString()
+            request.path().urlEncoded(),
+            query
           ));
           optSpaceAndHandler = Opt.empty();
           response = Opt.empty();
@@ -121,27 +156,23 @@ final class Dispatcher extends AbstractHandler {
         else{
           //Regular response
           redirectUrl = Opt.empty();
-          optSpaceAndHandler = request.flatMap(this::selectHandler);
-          response = request
-            .flatMap(req->
-              optSpaceAndHandler
-              .map(spaceAndHandler->{
-                final RequestHandler hndlr = spaceAndHandler.getValue();
-                return hndlr.handle(removePathPrefix(req, pathFrom(spaceAndHandler.getKey().path())));
-              })
-            )
+          optSpaceAndHandler = selectHandler(request);
+          response = optSpaceAndHandler
+            .map(spaceAndHandler->{
+              final RequestHandler hndlr = spaceAndHandler.getValue();
+              return hndlr.handle(removePathPrefix(request, pathFrom(spaceAndHandler.getKey().path())));
+            })
           ;
         }
       }
 
       //Log request:
       if(LOG.isInfoEnabled())LOG.info(
-        Stream.of(
-          Opt.of("From: "+servletRequest.getRemoteHost()),
-          request.map(r->(secure ? "host: " : "host (plain): ")+r.host()),
-          request.map(r->"path: "+r.path()),
-          request.flatMap(r->r.parameters().isEmpty() ? Opt.empty() : Opt.of("params: "+r.parameters())),
-          token.map(t->"token"),
+        Stream.<Opt<String>>of(
+          Opt.of((request.secure() ? "host: " : "host (plain): ")+request.host()),
+          Opt.of("path: "+request.path()),
+          request.parameters().isEmpty() ? Opt.empty() : Opt.of("params: "+request.parameters()),
+          token.map(t->"token: "+t),
           redirectUrl.map(r->"redirect: "+r),
           optSpaceAndHandler.map(sh->"space: "+sh.getKey()),
           optSpaceAndHandler.map(sh->"handler: "+sh.getValue()),
@@ -154,49 +185,52 @@ final class Dispatcher extends AbstractHandler {
       );
 
       response
-        .ifPresentDo(
-          r->write(r, servletResponse)
-        ).orElseDo(()->{
-          redirectUrl.ifPresentDo(u->{
-            servletResponse.setHeader("Location", u);
-            servletResponse.setStatus(HttpStatus.MOVED_PERMANENTLY_301);
-            call(servletResponse::flushBuffer);
-          }).orElseDo(()->{
-            call(()->servletResponse.sendError(HttpStatus.NOT_FOUND_404));
-          });
+        .ifPresentDo(r->{
+          write(r, jettyResponse);
+          finish.done();
+        }).orElseDo(()->{
+          redirectUrl
+          .ifPresentDo(finish::redirect)
+          .orElseDo(()->finish.notFound(Opt.empty()));
         })
       ;
 
     } catch(final Throwable t){
       final UUID id = UUID.randomUUID();
-      LOG.error(format("Handling error {}. Request: {}"), id, errorInfo(servletRequest), t);
-      call(()->servletResponse.sendError(HttpStatus.NOT_FOUND_404, id.toString()));
+      LOG.error(format("Handling error {}. Request: {}"), id, errorInfo(request), t);
+      finish.notFound(Opt.of(id.toString()));
     }
   }
 
-  private Opt<Domain> getRedirectTargetHost(final Opt<Request> request, final boolean secure) {
-    if(!request.isPresent()) return Opt.empty();
+  private Opt<Domain> getRedirectTargetHost(final Request request) {
+    final Domain host = request.host();
+    final Domain stripped = stripWww(host);
+    if(!isHttpsHost.test(stripped)) return Opt.empty();
     else{
-      final Domain host = request.get().host();
-      final Domain stripped = stripWww(host);
-      if(!isHttpsHost.test(stripped)) return Opt.empty();
+      if(request.secure()){
+        return isWww(host) ? Opt.of(stripped) : Opt.empty();
+      }
       else{
-        if(secure){
-          return isWww(host) ? Opt.of(stripped) : Opt.empty();
-        }
-        else{
-          return Opt.of(stripped);
-        }
+        return Opt.of(stripped);
       }
     }
   }
 
-  private String errorInfo(final HttpServletRequest r) {
+  private String errorInfo(final Request r) {
     return
-      "From "+r.getRemoteHost() + " | "+
-      (r.isSecure() ? "host: " : "host (plain): ")+r.getHeader("Host") + " | "+
-      "path: "+r.getRequestURI() + " | "+
-      "params: "+r.getParameterMap()
+      "From "+r.from() + " | "+
+      (r.secure() ? "host: " : "host (plain): ")+r.host() + " | "+
+      "path: "+r.path() + " | "+
+      "params: "+r.parameters()
+    ;
+  }
+
+  private String errorInfo(final org.eclipse.jetty.server.Request r) {
+    return
+      "From "+r.getConnectionMetaData().getRemoteSocketAddress() + " | "+
+      (r.isSecure() ? "host: " : "host (plain): ")+r.getHeaders().get(HttpHeader.HOST) + " | "+
+      "path: "+r.getHttpURI().getPath() + " | "+
+      "params: "+call(()->org.eclipse.jetty.server.Request.getParameters(r))
     ;
   }
 
@@ -209,15 +243,13 @@ final class Dispatcher extends AbstractHandler {
     return domain.asPath().first().equals("www") ;
   }
 
-  private Opt<TypedBytes> getMatchingToken(final Opt<Request> optReq) {
-    final Opt<TypedBytes> token = optReq
-      .flatMap(req->
-        tryGet(activeTokens, req.host())
-        .flatMap(activeToken->
-          req.path().equals(activeToken.getKey())
-          ? Opt.of(activeToken.getValue())
-          : Opt.empty()
-        )
+  private Opt<TypedBytes> getMatchingToken(final Request request) {
+    final Opt<TypedBytes> token =
+      tryGet(activeTokens, request.host())
+      .flatMap(activeToken->
+        request.path().equals(activeToken.getKey())
+        ? Opt.of(activeToken.getValue())
+        : Opt.empty()
       )
     ;
     return token;
@@ -231,30 +263,30 @@ final class Dispatcher extends AbstractHandler {
     ;
   }
 
-  private Opt<Request> tryConvert(final HttpServletRequest request) {
+  private Opt<Request> tryConvert(final org.eclipse.jetty.server.Request jettyRequest) {
     try{
-      return Opt.of(requestConverter.convert(request));
+      return Opt.of(requestConverter.convert(jettyRequest));
     }
     catch(final RuntimeException e){
-      LOG.error(format("Could not convert request {}.", errorInfo(request)), e);
+      LOG.error(format("Could not convert request {}.", errorInfo(jettyRequest)), e);
       return Opt.empty();
     }
   }
 
-  private void write(final Response handlerResponse, final HttpServletResponse httpResponse) {
+  private void write(final Response handlerResponse, final org.eclipse.jetty.server.Response httpResponse) {
     httpResponse.setStatus(handlerResponse.statusCode().code());
     handlerResponse.entity().ifPresentDo(e->{
       final DataType dataType = e.dataType();
-      httpResponse.setContentType(dataType.toString());
-      e.dataType().charset().ifPresentDo(
-        cs->httpResponse.setCharacterEncoding(cs.name())
+      final long length = e.content().longSize();
+      httpResponse.getHeaders()
+        .put(HttpHeader.CONTENT_TYPE, dataType.toString())
+        .put(HttpHeader.CONTENT_LENGTH, length)
+      ;
+      callWithCloseable(
+        ()->Content.Sink.asOutputStream(httpResponse),
+        out->{e.content().write(out);}
       );
-      final long size = e.content().longSize();
-      httpResponse.setContentLengthLong(size);
-      final ServletOutputStream out = call(httpResponse::getOutputStream);
-      e.content().write(out);
-      call(httpResponse::flushBuffer);
-      LOG.debug("Entity sent: {} bytes, type: {}.", size, dataType);
+      LOG.debug("Entity sent: {} bytes, type: {}.", length, dataType);
     });
   }
 

@@ -2,60 +2,33 @@ package com.github.gv2011.jacksonadapter;
 
 import static org.slf4j.LoggerFactory.getLogger;
 
-/*-
- * #%L
- * jacksonadapter
- * %%
- * Copyright (C) 2018 Vinz (https://github.com/gv2011)
- * %%
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- * #L%
- */
-import java.io.IOException;
-
 import org.slf4j.Logger;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.Version;
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.DeserializationConfig;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.Module;
-import com.fasterxml.jackson.databind.SerializationConfig;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.deser.Deserializers;
-import com.fasterxml.jackson.databind.ser.Serializers;
+import com.fasterxml.jackson.annotation.JsonFormat.Value;
 import com.github.gv2011.util.beans.imp.DefaultTypeRegistry;
 import com.github.gv2011.util.beans.imp.TypeSupport;
 import com.github.gv2011.util.json.Adapter;
 import com.github.gv2011.util.json.JsonNode;
 import com.github.gv2011.util.json.imp.JsonFactoryImp;
 
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.TokenStreamFactory;
+import tools.jackson.core.Version;
+import tools.jackson.databind.BeanDescription.Supplier;
+import tools.jackson.databind.DeserializationConfig;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JacksonModule;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.SerializationConfig;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.deser.Deserializers;
+import tools.jackson.databind.ser.Serializers;
 
-public final class ImmutableBeansModule extends Module{
+
+public final class ImmutableBeansModule extends JacksonModule{
 
     private static final Logger LOG = getLogger(ImmutableBeansModule.class);
 
@@ -77,7 +50,7 @@ public final class ImmutableBeansModule extends Module{
 
     @Override
     public void setupModule(final SetupContext context) {
-        final JsonFactory jacksonFactory = context.getOwner().getFactory();
+        final TokenStreamFactory jacksonFactory = context.tokenStreamFactory();
         final Adapter adapter = new JacksonAdapter(jacksonFactory);
         jsonFactory = new JsonFactoryImp(adapter);
         typeRegistry = new DefaultTypeRegistry(jsonFactory);
@@ -86,21 +59,28 @@ public final class ImmutableBeansModule extends Module{
     }
 
     class SerializersImp extends Serializers.Base {
-
         @Override
-        public JsonSerializer<?> findSerializer(
-            final SerializationConfig config, final JavaType type, final BeanDescription beanDesc
+        public ValueSerializer<?> findSerializer(
+          final SerializationConfig config, final JavaType type, final Supplier beanDescRef, final Value formatOverrides
         ) {
-            final Class<?> clazz = type.getRawClass();
-            return typeRegistry.findTypeForInstanceClass(clazz).map(this::createSerializer).orElse(null);
+          final Class<?> clazz = type.getRawClass();
+          return typeRegistry.findTypeForInstanceClass(clazz).map(this::createSerializer).orElse(null);
         }
 
-        private <T> JsonSerializer<T> createSerializer(final TypeSupport<T> type) {
-            return new JsonSerializer<>() {
+//        @Override
+//        public ValueSerializer<?> findSerializer(
+//            final SerializationConfig config, final JavaType type, final BeanDescription beanDesc, JsonFormat.Value formatOverrides
+//        ) {
+//            final Class<?> clazz = type.getRawClass();
+//            return typeRegistry.findTypeForInstanceClass(clazz).map(this::createSerializer).orElse(null);
+//        }
+
+        private <T> ValueSerializer<T> createSerializer(final TypeSupport<T> type) {
+            return new ValueSerializer<>() {
                 @Override
                 public void serialize(
-                    final T value, final JsonGenerator gen, final SerializerProvider serializers
-                ) throws IOException {
+                    final T value, final JsonGenerator gen, final SerializationContext ctxt
+                ) {
                     final JsonNode json = type.toJson(value);
                     json.write(new JacksonJsonWriter(gen));
                 }
@@ -111,12 +91,12 @@ public final class ImmutableBeansModule extends Module{
     class DeserializersImp extends Deserializers.Base{
 
         @Override
-        public JsonDeserializer<?> findBeanDeserializer(
-            final JavaType type, final DeserializationConfig config, final BeanDescription beanDesc
-        ) throws JsonMappingException {
+        public ValueDeserializer<?> findBeanDeserializer(
+            final JavaType type, final DeserializationConfig config, final Supplier beanDescRef
+        ) {
             final Class<?> clazz = type.getRawClass();
             if(typeRegistry.isSupported(clazz)) {
-                final JsonDeserializer<?> createDeserializer = createDeserializer(clazz);
+                final ValueDeserializer<?> createDeserializer = createDeserializer(clazz);
                 LOG.trace("Created deserializer for {}.", clazz);
                 return createDeserializer;
             }
@@ -126,16 +106,19 @@ public final class ImmutableBeansModule extends Module{
             }
         }
 
-        private <T> JsonDeserializer<T> createDeserializer(final Class<T> clazz) {
+        private <T> ValueDeserializer<T> createDeserializer(final Class<T> clazz) {
             final TypeSupport<T> type = typeRegistry.type(clazz);
-            return new JsonDeserializer<>() {
+            return new ValueDeserializer<>() {
                 @Override
-                public T deserialize(
-                    final JsonParser p, final DeserializationContext ctxt
-                ) throws IOException, JsonProcessingException {
+                public T deserialize(final JsonParser p, final DeserializationContext ctxt){
                     return type.parse(JacksonAdapter.deserialize(jsonFactory, p));
                 }
             };
+        }
+
+        @Override
+        public boolean hasDeserializerFor(final DeserializationConfig config, final Class<?> valueType) {
+            return typeRegistry.isSupported(valueType);
         }
     }
 

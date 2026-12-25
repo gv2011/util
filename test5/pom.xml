@@ -14,8 +14,19 @@
 
   <licenses>
     <license>
-      <name>MIT License</name>
+      <name>MIT</name>
       <url>https://opensource.org/licenses/MIT</url>
+      <comments>
+        The license applies to this Maven artifact, its modules and other content within the GIT repository
+        specified in the scm section of this file with the exception of files whose header names a different licence.
+        The copyright years are given by the inceptionYear tag within this file and by the history of the
+        GIT repository.
+      </comments>
+    </license>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://opensource.org/license/apache-2.0</url>
+      <comments>This licence applies to files whose header names it.</comments>
     </license>
   </licenses>
 
@@ -110,6 +121,12 @@
     </dependency>
     <dependency>
       <groupId>com.github.gv2011</groupId>
+      <artifactId>util-gpath</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.github.gv2011</groupId>
       <artifactId>util-swing</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
@@ -122,14 +139,23 @@
     </dependency>
     <dependency>
       <groupId>com.github.gv2011</groupId>
-      <artifactId>testutil</artifactId>
+      <artifactId>testutil5</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.github.gv2011</groupId>
-      <artifactId>testutil5</artifactId>
-      <version>${project.version}</version>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-engine</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.erdtman</groupId>
+      <artifactId>java-json-canonicalization</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

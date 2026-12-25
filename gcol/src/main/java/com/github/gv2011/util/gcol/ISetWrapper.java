@@ -1,6 +1,6 @@
 package com.github.gv2011.util.gcol;
 
-import static com.github.gv2011.util.icol.ICollections.toISet;
+import static com.github.gv2011.util.Verify.verify;
 
 import java.util.Collection;
 import java.util.Iterator;
@@ -97,7 +97,12 @@ class ISetWrapper<E,S extends Set<E>> implements ISet<E>{
 
   @Override
   public final <F> ISet<F> map(final ThrowingFunction<? super E, ? extends F> mapping) {
-    return stream().map(mapping.asFunction()).collect(toISet());
+    return stream().<F>map(mapping.asFunction()).toSet();
+  }
+
+  @Override
+  public <F> ISet<F> mapDistinct(final ThrowingFunction<? super E, ? extends F> mapping) {
+    return verify(map(mapping), set->set.size()==size());
   }
 
   @Override

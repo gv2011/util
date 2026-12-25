@@ -75,7 +75,7 @@ public final class BcSecProvider implements SecProvider{
       final Matcher matcher = ID_RSA_PUB_PATTERN.matcher(idRsaPub.trim());
       Verify.verify(matcher.matches(), ()->format("Invalid OpenSSH RSA public key format:\n{}", idRsaPub));
 
-      verifyEqual(notNull(matcher.group("algorithm")), SSH_RSA, (e,a)->format("Algorithm {} is not supported.", a));
+      verifyEqual(notNull(matcher.group("algorithm")), SSH_RSA, (_,a)->format("Algorithm {} is not supported.", a));
 
       comment = Opt.ofNullable(matcher.group("comment")).orElse("");
 
@@ -115,11 +115,11 @@ public final class BcSecProvider implements SecProvider{
     return RsaKeyPair.create(createFromSpec(asRSAPrivateCrtKeySpec(rsaPrivate)));
   }
 
-  public RSAPrivateCrtKey createFromSpec(RSAPrivateCrtKeySpec spec){
+  public RSAPrivateCrtKey createFromSpec(final RSAPrivateCrtKeySpec spec){
     return (RSAPrivateCrtKey) call(()->KeyFactory.getInstance("RSA").generatePrivate(spec));
   }
 
-  public RSAPrivateCrtKeySpec asRSAPrivateCrtKeySpec(RSAPrivateCrtKeyParameters bcKey){
+  public RSAPrivateCrtKeySpec asRSAPrivateCrtKeySpec(final RSAPrivateCrtKeyParameters bcKey){
     return new RSAPrivateCrtKeySpec(
       bcKey.getModulus(),
       bcKey.getPublicExponent(),
@@ -133,17 +133,17 @@ public final class BcSecProvider implements SecProvider{
   }
 
   @Override
-  public UnixSha512CryptHash unixSha512Crypt(String password) {
+  public UnixSha512CryptHash unixSha512Crypt(final String password) {
     return new UnixSha512CryptHashImp(password);
   }
 
   @Override
-  public UnixSha512CryptHash unixSha512Crypt(Bytes password) {
+  public UnixSha512CryptHash unixSha512Crypt(final Bytes password) {
     return new UnixSha512CryptHashImp(password);
   }
 
   @Override
-  public Bytes convertToPem(Bytes x509CertificateDer) {
+  public Bytes convertToPem(final Bytes x509CertificateDer) {
     final BytesBuilder bb = ByteUtils.newBytesBuilder();
     callWithCloseable(()->new JcaPEMWriter(new OutputStreamWriter(bb, UTF_8)), pemWriter->{
       pemWriter.writeObject(new X509CertificateHolder(x509CertificateDer.toByteArray()));

@@ -100,7 +100,7 @@ public final class JsonFactoryImp implements JsonFactory{
   }
 
   @Override
-  public JsonNode emptyList() {
+  public JsonList emptyList() {
     return emptyList;
   }
 

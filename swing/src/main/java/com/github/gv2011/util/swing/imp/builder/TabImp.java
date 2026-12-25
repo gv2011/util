@@ -54,8 +54,8 @@ abstract class TabImp<G extends Group<?>> extends Oriented{
             previous,
             ( previousGroups.stream()
               .map(g->g.elasticity())
-              .reduce((e1,e2)->e1.restrict(e2).orElse(e1))
-              .orElseThrow()
+              .tryReduce((e1,e2)->e1.restrict(e2).orElse(e1))
+              .get()
             )
           );
           if(combined.isEmpty()){

@@ -1,6 +1,8 @@
 /*
+ * This file is a Derivative Work of Gson (https://github.com/google/gson).
+ *
  * Copyright (C) 2010 Google Inc.
- * Copyright (C) 2016-2021 Vinz (https://github.com/gv2011)
+ * Copyright (C) 2016-2026 Vinz (https://github.com/gv2011)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,20 +20,23 @@ package com.github.gv2011.gsoncore;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import org.junit.jupiter.api.Test;
+
 import com.github.gv2011.util.num.NumUtils;
 
-import junit.framework.TestCase;
-
 @SuppressWarnings("resource")
-public final class GsonWriterTest extends TestCase {
+final class GsonWriterTest{
 
-  public void testTopLevelValueTypes() {
+  @Test
+  void testTopLevelValueTypes() {
     final StringWriter string1 = new StringWriter();
     final GsonWriter writer1 = new GsonWriter(string1);
     writer1.writeBoolean(true);
@@ -63,7 +68,8 @@ public final class GsonWriterTest extends TestCase {
     assertEquals("\"a\"", string5.toString());
   }
 
-  public void testInvalidTopLevelTypes() {
+  @Test
+  void testInvalidTopLevelTypes() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.name("hello");
@@ -74,7 +80,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testTwoNames() {
+  @Test
+  void testTwoNames() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -86,7 +93,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testNameWithoutValue() {
+  @Test
+  void testNameWithoutValue() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -98,7 +106,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testValueWithoutName() {
+  @Test
+  void testValueWithoutName() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -109,7 +118,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testMultipleTopLevelValues() {
+  @Test
+  void testMultipleTopLevelValues() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -121,7 +131,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testBadNestingObject() {
+  @Test
+  void testBadNestingObject() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -133,7 +144,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testBadNestingArray() {
+  @Test
+  void testBadNestingArray() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -145,7 +157,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testNullName() {
+  @Test
+  void testNullName() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -156,7 +169,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testNullStringValue() {
+  @Test
+  void testNullStringValue() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -165,7 +179,8 @@ public final class GsonWriterTest extends TestCase {
     assertThat(stringWriter.toString(), is("[\n  null\n]"));
   }
 
-  public void testJsonValue() throws IOException {
+  @Test
+  void testJsonValue() throws IOException {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -184,7 +199,25 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testDoubles() {
+  @Test
+  void testDoubleMax() {
+    final StringWriter stringWriter = new StringWriter();
+    final GsonWriter jsonWriter = new GsonWriter(stringWriter);
+    jsonWriter.beginArray();
+    jsonWriter.writeDecimal(NumUtils.num(Double.MAX_VALUE));
+    jsonWriter.endArray();
+    jsonWriter.close();
+    assertThat(
+      stringWriter.toString(),
+      is( "[\n"
+        + "  1.7976931348623157e+308\n"
+        + "]"
+      )
+    );
+  }
+
+  @Test
+  void testDoubles() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -216,7 +249,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testLongs() {
+  @Test
+  void testLongs() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -234,7 +268,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testLongMAX_VALUE() {
+  @Test
+  void testLongMAX_VALUE() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -248,7 +283,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testNumbers() {
+  @Test
+  void testNumbers() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -270,7 +306,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testBooleans() {
+  @Test
+  void testBooleans() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -280,7 +317,8 @@ public final class GsonWriterTest extends TestCase {
     assertThat(stringWriter.toString(), is("[\n  true,\n  false\n]"));
   }
 
-  public void testNulls() {
+  @Test
+  void testNulls() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -289,7 +327,8 @@ public final class GsonWriterTest extends TestCase {
     assertEquals("[\n  null\n]", stringWriter.toString());
   }
 
-  public void testStrings() {
+  @Test
+  void testStrings() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -338,7 +377,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testUnicodeLineBreaksEscaped() {
+  @Test
+  void testUnicodeLineBreaksEscaped() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -350,7 +390,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testEmptyArray() {
+  @Test
+  void testEmptyArray() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -358,7 +399,8 @@ public final class GsonWriterTest extends TestCase {
     assertEquals("[]", stringWriter.toString());
   }
 
-  public void testEmptyObject() {
+  @Test
+  void testEmptyObject() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -366,7 +408,8 @@ public final class GsonWriterTest extends TestCase {
     assertEquals("{}", stringWriter.toString());
   }
 
-  public void testObjectsInArrays() {
+  @Test
+  void testObjectsInArrays() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginArray();
@@ -399,7 +442,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testArraysInObjects() {
+  @Test
+  void testArraysInObjects() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -430,7 +474,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testDeepNestingArrays() {
+  @Test
+  void testDeepNestingArrays() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     for (int i = 0; i < 20; i++) {
@@ -484,7 +529,8 @@ public final class GsonWriterTest extends TestCase {
       ));
   }
 
-  public void testDeepNestingObjects() {
+  @Test
+  void testDeepNestingObjects() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -543,7 +589,8 @@ public final class GsonWriterTest extends TestCase {
     );
   }
 
-  public void testRepeatedName() {
+  @Test
+  void testRepeatedName() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter);
     jsonWriter.beginObject();
@@ -556,7 +603,8 @@ public final class GsonWriterTest extends TestCase {
     assertThat(stringWriter.toString(), is("{\n  \"a\": true,\n  \"a\": false\n}"));
   }
 
-  public void testPrettyPrintObject() {
+  @Test
+  void testPrettyPrintObject() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter, "   ");
 
@@ -601,7 +649,8 @@ public final class GsonWriterTest extends TestCase {
     assertThat(stringWriter.toString(), is(expected));
   }
 
-  public void testPrettyPrintArray() {
+  @Test
+  void testPrettyPrintArray() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter jsonWriter = new GsonWriter(stringWriter, "   ");
 
@@ -639,7 +688,8 @@ public final class GsonWriterTest extends TestCase {
     assertEquals(expected, stringWriter.toString());
   }
 
-  public void testLenientWriterPermitsMultipleTopLevelValues() {
+  @Test
+  void testLenientWriterPermitsMultipleTopLevelValues() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter, GsonWriter.DEFAULT_INDENT, true, false, false);
     writer.beginArray();
@@ -650,7 +700,8 @@ public final class GsonWriterTest extends TestCase {
     assertEquals("[][]", stringWriter.toString());
   }
 
-  public void testStrictWriterDoesNotPermitMultipleTopLevelValues() {
+  @Test
+  void testStrictWriterDoesNotPermitMultipleTopLevelValues() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter);
     writer.beginArray();
@@ -662,7 +713,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testClosedWriterThrowsOnStructure() {
+  @Test
+  void testClosedWriterThrowsOnStructure() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter);
     writer.beginArray();
@@ -690,7 +742,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testClosedWriterThrowsOnName() {
+  @Test
+  void testClosedWriterThrowsOnName() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter);
     writer.beginArray();
@@ -703,7 +756,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testClosedWriterThrowsOnValue() {
+  @Test
+  void testClosedWriterThrowsOnValue() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter);
     writer.beginArray();
@@ -716,7 +770,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testClosedWriterThrowsOnFlush() {
+  @Test
+  void testClosedWriterThrowsOnFlush() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter);
     writer.beginArray();
@@ -729,7 +784,8 @@ public final class GsonWriterTest extends TestCase {
     }
   }
 
-  public void testWriterCloseIsIdempotent() {
+  @Test
+  void testWriterCloseIsIdempotent() {
     final StringWriter stringWriter = new StringWriter();
     final GsonWriter writer = new GsonWriter(stringWriter);
     writer.beginArray();

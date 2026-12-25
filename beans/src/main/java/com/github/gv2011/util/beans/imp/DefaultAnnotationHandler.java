@@ -22,6 +22,7 @@ import com.github.gv2011.util.beans.AnnotationHandler;
 import com.github.gv2011.util.beans.Computed;
 import com.github.gv2011.util.beans.Constructor.Variant;
 import com.github.gv2011.util.beans.DefaultValue;
+import com.github.gv2011.util.beans.ExternalName;
 import com.github.gv2011.util.beans.Final;
 import com.github.gv2011.util.beans.FixedBooleanValue;
 import com.github.gv2011.util.beans.FixedValue;
@@ -108,6 +109,13 @@ final class DefaultAnnotationHandler implements AnnotationHandler{
   @Override
   public Opt<String> defaultValue(final Method m) {
     return annotationValue(m, DefaultValue.class, DefaultValue::value);
+  }
+
+
+
+  @Override
+  public String externalName(Method m) {
+    return annotationValue(m, ExternalName.class, ExternalName::value).orElseGet(m::getName);
   }
 
   @Override

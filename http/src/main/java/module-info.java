@@ -8,6 +8,8 @@ module com.github.gv2011.http{
   requires com.ibm.icu;
   requires org.shredzone.acme4j;
   requires com.google.common;
+  requires jakarta.servlet;
+  requires org.eclipse.jetty.io;
 
   uses com.github.gv2011.util.html.HtmlFactory;
 
